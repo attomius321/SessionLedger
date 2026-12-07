@@ -83,6 +83,14 @@ function str(x, max = 1000) {
   return s ? s.slice(0, max) : null;
 }
 
+/**
+ * A plan reading is usable when it has a % and a window end still ahead of it. Before its first reply
+ * a session reports 0% with resets_at 0, and an idle one can repeat a window that already ended.
+ */
+function validWindow(pct, reset, ts) {
+  return pct != null && pct >= 0 && reset != null && reset * 1000 > ts;
+}
+
 function isSessionId(x) {
   return typeof x === 'string' && /^[A-Za-z0-9._:-]{1,100}$/.test(x);
 }
@@ -210,6 +218,8 @@ export class Ledger {
         if (!prev || Math.abs(prev.cost_usd - cost) > 1e-9) this.q.insertStatus.run(sid, ts, cost);
       }
       const plan = [num(r.five_pct), num(r.five_reset), num(r.seven_pct), num(r.seven_reset)];
+      if (!validWindow(plan[0], plan[1], ts)) plan[0] = plan[1] = null;
+      if (!validWindow(plan[2], plan[3], ts)) plan[2] = plan[3] = null;
       if (plan[0] != null || plan[2] != null) {
         const p = this.q.prevPlan.get(ts);
         const same = p && p.five_pct === plan[0] && p.five_reset === plan[1] && p.seven_pct === plan[2] && p.seven_reset === plan[3];
@@ -289,41 +299,67 @@ export class Ledger {
     const reqs = this.db
       .prepare('SELECT ts, session_id, cost_usd FROM requests WHERE ts >= ? AND ts < ? ORDER BY ts')
       .all(from, to);
+    // Cost per quarter hour and session: the page sums them into hours or days in its own time zone,
+    // and can pick out one session's share.
     const buckets = new Map();
     for (const r of reqs) {
-      const b = r.ts - (r.ts % QUARTER_HOUR);
-      buckets.set(b, (buckets.get(b) ?? 0) + r.cost_usd);
+      const key = `${r.ts - (r.ts % QUARTER_HOUR)}|${r.session_id}`;
+      buckets.set(key, (buckets.get(key) ?? 0) + r.cost_usd);
     }
 
-    const plans = this.db
-      .prepare(
-        `SELECT * FROM (SELECT * FROM plan_readings WHERE ts < ? ORDER BY ts DESC LIMIT 1)
-         UNION SELECT * FROM plan_readings WHERE ts >= ? AND ts < ? ORDER BY ts`,
-      )
-      .all(from, from, to);
+    // Plan usage. Every open session reports its own last-known %, so readings from two sessions can
+    // go 56, 57, 56, 57. Within one window usage never goes down: only a new high is a rise. A window
+    // is told apart by its resets_at, which can wobble by seconds but moves by hours for a new window.
+    // Readings from 8 days back give each window's high so far when the range starts.
+    const raw = this.db
+      .prepare('SELECT * FROM plan_readings WHERE ts >= ? AND ts < ? ORDER BY ts')
+      .all(from - 8 * 86_400_000, to);
+    const FIELDS = [['plan5h', 'five_pct', 'five_reset'], ['plan7d', 'seven_pct', 'seven_reset']];
+    const windows = { plan5h: null, plan7d: null };
     const elsewhere = { plan5h: 0, plan7d: 0 };
+    const plans = [];
+    let planStart = null; // the last reading before the range: where the lines start
     let i = 0; // first request after the previous reading
-    for (let k = 1; k < plans.length; k++) {
-      const a = plans[k - 1];
-      const b = plans[k];
-      while (i < reqs.length && reqs[i].ts <= a.ts) i++;
-      let j = i;
-      const bySession = new Map();
-      let total = 0;
-      while (j < reqs.length && reqs[j].ts <= b.ts) {
-        bySession.set(reqs[j].session_id, (bySession.get(reqs[j].session_id) ?? 0) + reqs[j].cost_usd);
-        total += reqs[j].cost_usd;
-        j++;
+    let prevTs = null;
+    for (const b of raw) {
+      const rises = {};
+      const clean = { ts: b.ts, five_pct: null, five_reset: null, seven_pct: null, seven_reset: null };
+      for (const [field, pct, reset] of FIELDS) {
+        if (!validWindow(b[pct], b[reset], b.ts)) continue;
+        const w = windows[field];
+        if (w && Math.abs(w.reset - b[reset]) < 1800) {
+          rises[field] = Math.max(0, b[pct] - w.high);
+          w.high = Math.max(w.high, b[pct]);
+        } else {
+          // A new window: what it shows was used since it began. The first reading ever is only a
+          // starting point: that use happened before the ledger saw anything.
+          if (w) rises[field] = b[pct];
+          windows[field] = { reset: b[reset], high: b[pct] };
+        }
+        clean[pct] = windows[field].high;
+        clean[reset] = windows[field].reset;
       }
-      for (const [field, pct, reset] of [['plan5h', 'five_pct', 'five_reset'], ['plan7d', 'seven_pct', 'seven_reset']]) {
-        if (b[pct] == null) continue;
-        // resets_at can wobble by seconds between readings; a new window moves it by hours.
-        const sameWindow = a[pct] != null && (a[reset] == null || b[reset] == null || Math.abs(a[reset] - b[reset]) < 1800);
-        const rise = sameWindow ? b[pct] - a[pct] : b[pct];
-        if (!(rise > 0) || b.ts < from) continue;
-        if (total > 0) for (const [sid, c] of bySession) get(sid)[field] += (rise * c) / total;
-        else elsewhere[field] += rise;
+      if (clean.five_pct == null && clean.seven_pct == null) continue;
+      if (b.ts < from) planStart = clean;
+      if (b.ts >= from) {
+        plans.push(clean);
+        if ((rises.plan5h ?? 0) > 0 || (rises.plan7d ?? 0) > 0) {
+          while (i < reqs.length && prevTs != null && reqs[i].ts <= prevTs) i++;
+          const bySession = new Map();
+          let total = 0;
+          for (let j = i; j < reqs.length && reqs[j].ts <= b.ts; j++) {
+            bySession.set(reqs[j].session_id, (bySession.get(reqs[j].session_id) ?? 0) + reqs[j].cost_usd);
+            total += reqs[j].cost_usd;
+          }
+          for (const [field] of FIELDS) {
+            const rise = rises[field] ?? 0;
+            if (!(rise > 0)) continue;
+            if (total > 0) for (const [sid, c] of bySession) get(sid)[field] += (rise * c) / total;
+            else elsewhere[field] += rise;
+          }
+        }
       }
+      prevTs = b.ts;
     }
 
     const ids = [...sessions.keys()];
@@ -364,10 +400,24 @@ export class Ledger {
       totals,
       elsewhere,
       sessions: list,
-      buckets: [...buckets].map(([t, cost]) => ({ t, cost })),
-      plan: plans.filter((p) => p.ts >= from),
+      buckets: [...buckets].map(([key, cost]) => {
+        const [t, sid] = key.split('|');
+        return { t: Number(t), s: sid, cost };
+      }),
+      plan: plans,
+      planStart,
       status: this.status(),
     };
+  }
+
+  /** Cost per quarter hour in [from, to), for the page's strip of recent days. */
+  costBuckets(from, to) {
+    return this.db
+      .prepare(
+        `SELECT ts - (ts % ${QUARTER_HOUR}) t, SUM(cost_usd) cost, COUNT(*) requests
+         FROM requests WHERE ts >= ? AND ts < ? GROUP BY t ORDER BY t`,
+      )
+      .all(from, to);
   }
 
   /** One session's requests in [from, to), newest first. */

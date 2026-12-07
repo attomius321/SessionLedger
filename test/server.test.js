@@ -88,6 +88,8 @@ test('the page and its data need the secret', async () => {
   const cookie = login.headers['set-cookie'][0].split(';')[0];
   assert.match(login.headers['set-cookie'][0], /HttpOnly/);
   assert.match(login.headers['set-cookie'][0], /SameSite=Strict/);
+  assert.equal((await request('/sprint')).status, 401);
+  assert.equal((await request('/sprint', { headers: { cookie } })).status, 200);
   const page = await request('/', { headers: { cookie } });
   assert.equal(page.status, 200);
   assert.match(page.headers['content-security-policy'], /frame-ancestors 'none'/);

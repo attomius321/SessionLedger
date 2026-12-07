@@ -24,8 +24,10 @@ const MAX_BODY = 16 * 1024 * 1024;
 const COOKIE = 'session_ledger';
 const STATIC = {
   '/': ['index.html', 'text/html; charset=utf-8'],
+  '/sprint': ['sprint.html', 'text/html; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
+  '/favicon.svg': ['favicon.svg', 'image/svg+xml'],
 };
 const CSP =
   "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
@@ -155,7 +157,7 @@ export function createServer({ ledger, secret, port, log = () => {} }) {
       });
     }
     if (!sameSecret(cookies(req)[COOKIE], secret)) {
-      if (p === '/')
+      if (p === '/' || p === '/sprint')
         return send(res, 401, 'Open the link that `session-ledger url` prints.', 'text/plain; charset=utf-8');
       throw new HttpError(401, 'not signed in');
     }
@@ -166,6 +168,7 @@ export function createServer({ ledger, secret, port, log = () => {} }) {
     }
     if (p === '/api/status') return send(res, 200, ledger.status());
     if (p === '/api/report') return send(res, 200, ledger.report(...range(url)));
+    if (p === '/api/buckets') return send(res, 200, { buckets: ledger.costBuckets(...range(url)) });
     if (p === '/api/session') {
       const id = url.searchParams.get('id') ?? '';
       return send(res, 200, { requests: ledger.sessionRequests(id, ...range(url)) });

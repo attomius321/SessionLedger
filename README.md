@@ -11,8 +11,14 @@ your machine and shows a monthly page in the browser.
   telemetry. Claude Code passes them only to the status line, so SessionLedger puts a small tap in front
   of your status line. Your status line still shows as before. Each rise in the weekly % is shared among
   the sessions that made requests while it rose.
-- **Month view.** Total, cost per day, plan usage over the month, and every session with its requests,
-  tokens, models and cost. Export CSV, or `session-ledger report` in the terminal.
+- **Day view first.** A strip of the last 30 days to pick from; the day's cost against your 7-day
+  average; the token mix (input, output, cache read, cache write); cost by hour; plan usage across
+  the day; and the day's sessions with their tokens, models and requests. Point at a session and the
+  hour chart shows its share.
+- **Month view.** The month's total and where it is heading, cost by day (click a day to open it), and
+  every session of the month. Export CSV, or `session-ledger report` in the terminal.
+- Keys: `←` `→` move by a day or a month, `T` today, `D` day view, `M` month view. Links keep the
+  period: `#2026-12-08` or `#2026-12`.
 
 It records sessions from the moment they report here. Older sessions are not read from logs.
 

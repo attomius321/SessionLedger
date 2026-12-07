@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="A two-week bug sprint with AI: choosing bugs, classifying them, cost per bug and the KPIs to record.">
+  <title>Bug sprint playbook · SessionLedger</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="top">
+    <div class="brand-nav">
+      <div class="brand">Session<b>Ledger</b></div>
+      <nav class="pages" aria-label="Pages">
+        <a href="/">Usage</a>
+        <a href="/sprint" aria-current="page">Bug sprint</a>
+      </nav>
+    </div>
+    <div></div>
+    <div class="actions"></div>
+  </header>
+
+  <main id="main" class="doc">
+    <header class="doc-head">
+      <p class="eyebrow">Playbook · two-week sprint</p>
+      <h1>Fixing a backlog of bugs with AI, and what each bug costs</h1>
+      <p class="lede">Pick the latest and most important bugs, classify them by how hard they are and how much AI can do, fix them one Claude Code session per bug, and record what each one cost. SessionLedger measures the AI side of the cost.</p>
+      <nav class="toc" aria-label="On this page">
+        <a href="#choose">1. Choose</a>
+        <a href="#classify">2. Classify</a>
+        <a href="#cost">3. Cost per bug</a>
+        <a href="#kpis">4. KPIs</a>
+        <a href="#plan">5. Two weeks</a>
+        <a href="#traps">Traps</a>
+      </nav>
+    </header>
+
+    <section id="choose" class="doc-section">
+      <h2><span class="num">1</span> Choose the bugs: latest and most important</h2>
+      <p>Score every open bug and take the top 20–30 into AI classification.</p>
+      <p class="formula">Priority = Severity × Reach × Freshness</p>
+      <div class="table-wrap doc-table">
+        <table>
+          <thead><tr><th class="left">Factor</th><th class="left">3</th><th class="left">2</th><th class="left">1</th></tr></thead>
+          <tbody>
+            <tr><th class="left" scope="row">Severity</th><td class="left">Crash, data loss, security, no workaround</td><td class="left">Feature broken, workaround exists</td><td class="left">Cosmetic or minor</td></tr>
+            <tr><th class="left" scope="row">Reach</th><td class="left">All users, or a key customer</td><td class="left">One segment</td><td class="left">Edge case</td></tr>
+            <tr><th class="left" scope="row">Freshness</th><td class="left">New this release (regression)</td><td class="left">Last 1–2 releases</td><td class="left">Old backlog</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="aside">Regressions score high on purpose: the change that caused them is recent and easy to find, so they are usually the cheapest fixes.</p>
+    </section>
+
+    <section id="classify" class="doc-section">
+      <h2><span class="num">2</span> Classify on three axes</h2>
+      <p>"Hard for a person" and "hard for AI" are not the same thing, so keep the axes separate.</p>
+
+      <h3>A. Difficulty</h3>
+      <div class="table-wrap doc-table">
+        <table>
+          <thead><tr><th class="left">Level</th><th class="left">Root cause</th><th class="left">Code touched</th><th class="left">Reproduces</th><th class="left">Typical bugs</th></tr></thead>
+          <tbody>
+            <tr><th class="left" scope="row"><span class="tier t1">D1</span></th><td class="left">Obvious from the trace or report</td><td class="left">1 file</td><td class="left">Every time</td><td class="left">Null check, wrong label, off-by-one</td></tr>
+            <tr><th class="left" scope="row"><span class="tier t2">D2</span></th><td class="left">Findable in under an hour</td><td class="left">2–5 files, one module</td><td class="left">Yes</td><td class="left">Logic error, validation, mapping</td></tr>
+            <tr><th class="left" scope="row"><span class="tier t3">D3</span></th><td class="left">Needs investigation</td><td class="left">Several modules, or a contract/API change</td><td class="left">Sometimes</td><td class="left">State bugs, integrations, slow queries</td></tr>
+            <tr><th class="left" scope="row"><span class="tier t4">D4</span></th><td class="left">Unknown</td><td class="left">Architecture, data migration, infrastructure</td><td class="left">Rarely</td><td class="left">Race conditions, memory leaks, environment-specific</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="two-col">
+        <div>
+          <h3>B. Type</h3>
+          <p>Crash/exception · logic · UI · data/migration · performance · concurrency · integration · config/environment · security.</p>
+          <p class="aside">Cost and success rate vary a lot by type, so this is the axis the KPIs are broken down by.</p>
+        </div>
+        <div>
+          <h3>C. How much AI can do</h3>
+          <dl class="defs">
+            <dt>A · Autonomous</dt><dd>AI fixes it and writes the test; a person reviews.</dd>
+            <dt>B · Assisted</dt><dd>AI investigates and drafts; a person drives.</dd>
+            <dt>C · Investigation only</dt><dd>A person fixes; AI helps find the cause.</dd>
+          </dl>
+        </div>
+      </div>
+
+      <h3>The classification the AI fills in, per bug</h3>
+      <pre class="code"><code>{
+  "id": "BUG-1234",
+  "type": "logic",
+  "severity": 3,
+  "difficulty": "D2",
+  "ai_mode": "A",
+  "suspected_area": "billing/invoice-export",
+  "can_reproduce": true,
+  "needs_more_info": false,
+  "confidence": 0.7,
+  "reason": "Currency rounding is applied before the discount, not after"
+}</code></pre>
+      <p>A person reviews every D3/D4 label and a sample of the rest. How often the person agrees with the AI is a KPI in itself.</p>
+    </section>
+
+    <section id="cost" class="doc-section">
+      <h2><span class="num">3</span> Cost per bug</h2>
+      <p class="formula">Cost per bug = AI cost + people's time</p>
+      <div class="two-col">
+        <div>
+          <h3>AI cost, from SessionLedger</h3>
+          <ol class="steps">
+            <li>Start one Claude Code session per bug.</li>
+            <li>Name it after the bug: <code>/rename BUG-1234 currency rounding</code>.</li>
+            <li>A bug that needs more sessions gets the same prefix: <code>BUG-1234 investigate</code>, <code>BUG-1234 fix</code>.</li>
+            <li>In <a href="/#">Usage</a>, switch to <b>Month</b> and type <code>BUG-1234</code> in the sessions filter. The <b>Total</b> row adds up that bug's sessions: cost, requests, tokens and plan points.</li>
+          </ol>
+        </div>
+        <div>
+          <h3>Reading the number</h3>
+          <ul>
+            <li><b>On a subscription</b>, the dollar figure is what the use would cost on the API, not what you pay. The plan-limit points are the real cost.</li>
+            <li><b>On the API</b>, the dollar figure is the real bill.</li>
+            <li><b>People's time</b> (investigation, fix, review) × your loaded hourly rate is usually much bigger than the AI cost. Record it too.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="kpis" class="doc-section">
+      <h2><span class="num">4</span> KPIs to record</h2>
+      <p>About six headline KPIs; the rest only to break them down.</p>
+      <div class="kpi-grid">
+        <article class="kpi"><span class="kpi-n">1</span><h3>Bugs fixed vs planned</h3><p>Percentage of the selected bugs fixed in the sprint.</p></article>
+        <article class="kpi"><span class="kpi-n">2</span><h3>AI cost per bug</h3><p>Median plus the most expensive bugs, <b>split by D1–D4</b>. The most useful result of the sprint.</p></article>
+        <article class="kpi"><span class="kpi-n">3</span><h3>People's hours per bug</h3><p>Investigation, fixing and review, by difficulty.</p></article>
+        <article class="kpi"><span class="kpi-n">4</span><h3>Cycle time</h3><p>From starting the bug to the fix being merged.</p></article>
+        <article class="kpi"><span class="kpi-n">5</span><h3>First-attempt success</h3><p>Share of AI fixes merged without major rework.</p></article>
+        <article class="kpi"><span class="kpi-n">6</span><h3>Reopen / regression rate</h3><p>Fixes reopened, or that broke something else, within two weeks.</p></article>
+      </div>
+      <h3>For the breakdown and recalibrating</h3>
+      <ul class="cols">
+        <li>Label accuracy: predicted difficulty vs actual cost and time</li>
+        <li>Sessions or attempts per bug</li>
+        <li>Review comments per PR</li>
+        <li>Tests added per fix</li>
+        <li>Tokens per bug, and how much input came from cache</li>
+        <li>Cost by bug type and by AI mode (A/B/C)</li>
+      </ul>
+    </section>
+
+    <section id="plan" class="doc-section">
+      <h2><span class="num">5</span> The two weeks</h2>
+      <ol class="timeline">
+        <li><span class="when">Days 1–2</span><span class="what">Export the bugs, score them, run the AI classification, have a person review it, set up one session per bug.</span></li>
+        <li><span class="when">Days 3–7</span><span class="what">Fix bugs, highest priority first. Start a mix of D1–D3, so every level has data.</span></li>
+        <li><span class="when">Day 8</span><span class="what">Check: compare predicted difficulty with actual cost and time, then adjust the plan for week 2.</span></li>
+        <li><span class="when">Days 9–10</span><span class="what">Fix more bugs, then the report: cost per difficulty level, success rate, and what to change next sprint.</span></li>
+      </ol>
+    </section>
+
+    <section id="traps" class="doc-section">
+      <h2>Traps to avoid</h2>
+      <ul>
+        <li><b>A small sample.</b> About 20 bugs: report medians and ranges, not averages.</li>
+        <li><b>Measuring the wrong thing.</b> Measure outcomes (fixed and still fixed), not tokens, or people will optimise for the wrong thing.</li>
+        <li><b>Data rules.</b> Check what your company allows before sending bug data (customer data, logs) to an AI tool.</li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>

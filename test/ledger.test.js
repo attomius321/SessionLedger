@@ -134,3 +134,22 @@ test('bad input is skipped, not stored', () => {
   assert.deepEqual(l.ingestOtlpLogs({ resourceLogs: [{ scopeLogs: [{ logRecords: [{ attributes: 'nope' }, null] }] }] }), { events: 1, added: 0 });
   assert.deepEqual(l.ingestOtlpLogs({}), { events: 0, added: 0 });
 });
+
+test('plan readings from several sessions: stale values and empty windows do not count twice', () => {
+  const l = ledger();
+  const plan = (ts, five, fiveReset, seven = 8, sevenReset = 1_800_500_000) =>
+    l.ingestStatus({ session_id: 'any', ts, five_pct: five, five_reset: fiveReset, seven_pct: seven, seven_reset: sevenReset });
+  l.ingestOtlpLogs(exportOf([apiRequest({ session: 'a', ts: T0 + MIN, id: '1', cost: 1 })]));
+  plan(T0, 56, 1_800_000_000); // the first reading ever: a starting point, not a rise
+  plan(T0 + 2 * MIN, 0, 0, 0, 0); // a session before its first reply: no window, ignored
+  plan(T0 + 3 * MIN, 57, 1_800_000_000); // +1
+  plan(T0 + 4 * MIN, 56, 1_800_000_000); // another session's stale value
+  plan(T0 + 5 * MIN, 57, 1_800_000_000); // back to the high: no rise
+  plan(T0 + 6 * MIN, 58, 1_800_000_000); // +1, no request in between: elsewhere
+  const r = l.report(...DEC);
+  assert.equal(r.sessions.find((s) => s.session_id === 'a').plan5h, 1);
+  assert.equal(r.sessions.find((s) => s.session_id === 'a').plan7d, 0);
+  assert.deepEqual(r.elsewhere, { plan5h: 1, plan7d: 0 });
+  assert.deepEqual(r.plan.map((p) => p.five_pct), [56, 57, 57, 57, 58]);
+  assert.equal(l.db.prepare('SELECT COUNT(*) n FROM plan_readings WHERE five_reset = 0').get().n, 0);
+});

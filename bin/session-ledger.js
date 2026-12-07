@@ -160,8 +160,9 @@ async function main() {
     console.log(`${month}: ${money(t.cost)} API-equivalent over ${t.sessions} sessions, ${t.requests} requests`);
     if (t.plan7d) console.log(`Plan: ${t.plan7d.toFixed(0)} points of the 7-day limit used (100 = one full week's limit)`);
     console.log('');
-    const rows = r.sessions.map((s) => [money(s.cost), s.reported ? money(s.reported) : '', s.plan7d ? s.plan7d.toFixed(1) : '', String(s.requests), compact(s.input + s.output + s.cache_read + s.cache_write_5m + s.cache_write_1h), label(s)]);
-    const head = ['Cost', 'Counter', '7d pts', 'Reqs', 'Tokens', 'Session'];
+    const rows = r.sessions.map((s) => [money(s.cost), s.reported ? money(s.reported) : '', s.plan7d ? s.plan7d.toFixed(1) : '', String(s.requests),
+      compact(s.input), compact(s.output), compact(s.cache_read), compact(s.cache_write_5m + s.cache_write_1h), label(s)]);
+    const head = ['Cost', 'Counter', '7d pts', 'Reqs', 'Input', 'Output', 'Cache rd', 'Cache wr', 'Session'];
     const widths = head.map((h, i) => Math.max(h.length, ...rows.map((row) => row[i].length)));
     const fmt = (row) => row.map((c, i) => (i === row.length - 1 ? c : c.padStart(widths[i]))).join('  ');
     console.log(fmt(head));
