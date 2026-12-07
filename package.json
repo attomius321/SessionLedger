@@ -1,0 +1,18 @@
+{
+  "name": "session-ledger",
+  "version": "0.1.0",
+  "description": "Local per-session cost ledger for Claude Code, fed by its OpenTelemetry events and status line. Monthly report in the browser.",
+  "private": true,
+  "type": "module",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "bin": {
+    "session-ledger": "bin/session-ledger.js"
+  },
+  "scripts": {
+    "start": "node bin/session-ledger.js",
+    "test": "node --test --test-force-exit \"test/*.test.js\""
+  }
+}

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>SessionLedger</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand">Session<b>Ledger</b></div>
+    <nav class="month" aria-label="Month">
+      <button id="prev" class="icon" aria-label="Previous month" title="Previous month (←)">‹</button>
+      <h1 id="month-label">&nbsp;</h1>
+      <button id="next" class="icon" aria-label="Next month" title="Next month (→)">›</button>
+    </nav>
+    <div class="actions">
+      <span id="health" class="health"></span>
+      <button id="csv" type="button">Export CSV</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="setup" class="card setup" hidden>
+      <h2>Nothing received yet</h2>
+      <p>SessionLedger records Claude Code sessions from the moment their telemetry points here. Run this once on each machine (WSL and Windows each have their own Claude Code settings):</p>
+      <pre><code>session-ledger setup</code></pre>
+      <p>Then restart open Claude Code sessions: they read their settings when they start. Each reply after that shows up here within a few seconds.</p>
+    </section>
+
+    <section class="summary">
+      <div class="hero">
+        <div class="eyebrow">API-equivalent cost</div>
+        <div id="hero" class="hero-value">—</div>
+        <div id="hero-sub" class="hero-sub"></div>
+      </div>
+      <div id="tiles" class="tiles"></div>
+    </section>
+
+    <section class="card">
+      <header class="card-head">
+        <h2>Cost per day</h2>
+        <span id="days-note" class="note"></span>
+      </header>
+      <div id="days-chart" class="chart" aria-label="Cost per day"></div>
+    </section>
+
+    <section class="card">
+      <header class="card-head">
+        <h2>Plan usage</h2>
+        <div id="plan-legend" class="legend"></div>
+      </header>
+      <div id="plan-chart" class="chart" aria-label="Plan usage over the month"></div>
+    </section>
+
+    <section class="card">
+      <header class="card-head">
+        <h2>Sessions <span id="session-count" class="count"></span></h2>
+        <input id="filter" type="search" placeholder="Filter by name, folder, model or id" aria-label="Filter sessions">
+      </header>
+      <div class="table-wrap">
+        <table id="sessions">
+          <thead>
+            <tr>
+              <th data-sort="label" class="left">Session</th>
+              <th data-sort="last_ts">Active</th>
+              <th data-sort="requests">Requests</th>
+              <th data-sort="tokens">Tokens</th>
+              <th data-sort="plan7d" title="Points of the 7-day plan limit this session used (100 = a full week). Estimated: the plan % rises are split over the sessions active at the time.">7-day pts</th>
+              <th data-sort="reported" title="Claude Code's own running counter for the session, as the status line saw it. The same figure /usage shows.">Counter</th>
+              <th data-sort="cost" title="Sum of Claude Code's per-request cost, from telemetry">Cost</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="footnote">
+      <p><b>Cost</b> is what Claude Code computes for each request at API list prices: the same estimate <code>/usage</code> shows. On a subscription you pay a flat fee, so read it as the value of what you used. <b>7-day pts</b> share each rise of your weekly plan usage among the sessions that made requests while it rose; rises with no request here (claude.ai, another machine) count as <i>elsewhere</i>.</p>
+    </footer>
+  </main>
+
+  <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
+</body>
+</html>
